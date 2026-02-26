@@ -1,552 +1,129 @@
 # Arsenkin API - Python Client
 
-A Python library for integrating with the [Arsenkin.ru](https://arsenkin.ru) SERP analysis API.
+Простая Python-библиотека для работы с API Arsenkin.ru и выгрузки результатов в pandas DataFrame.
 
-## Features
+## Установка
 
-- ✅ Full API support for Yandex (XML, Desktop, Mobile), Google (Desktop, Mobile), and YouTube
-- ✅ Async/await support with httpx
-- ✅ Automatic task polling with configurable timeout
-- ✅ Pandas DataFrame export for easy data analysis
-- ✅ Clean handling of snippets, aggregators, and duplicate URLs/hosts
-- ✅ Comprehensive error handling and logging
-- ✅ Type hints for better IDE support
-
-## Installation
-
-### Basic Installation
+### 1) Установка из GitHub
 
 ```bash
-pip install arsenkin-api
+pip install "git+https://github.com/GeorgeShilov/arsenkin-api.git#egg=arsenkin-api[pandas]"
 ```
 
-### With Pandas Support (recommended)
-
-```bash
-pip install "arsenkin-api[pandas]"
-```
-
-### With Excel Export Support
-
-```bash
-pip install "arsenkin-api[excel]"
-```
-
-### Development Installation
-
-```bash
-git clone https://github.com/seoclaw/arsenkin-api.git
-cd arsenkin-api
-pip install -e ".[all]"
-```
-
-## Quick Start
-
-### New Simplified Interface (Recommended)
+### 2) Установка в Jupyter Notebook
 
 ```python
-import asyncio
-from arsenkin_api import ArsenkinClient
-
-async def main():
-    # Initialize client with your API key
-    async with ArsenkinClient(api_key="your-api-key") as client:
-        # Use the new get_checktop method for SERP analysis
-        result = await client.get_checktop(
-            queries=["python tutorial", "django rest framework"],
-            search_engines=[{"type": 1, "region": 213}],  # Yandex Moscow
-            depth=10,
-            is_snippet=True
-        )
-        
-        # Access results
-        for query_result in result.queries:
-            print(f"\nQuery: {query_result.query}")
-            for item in query_result.results[:5]:
-                print(f"  {item.position}. {item.title}")
-                print(f"     {item.url}")
-
-asyncio.run(main())
+!pip install "git+https://github.com/GeorgeShilov/arsenkin-api.git#egg=arsenkin-api[pandas]"
 ```
 
-### Legacy Interface
+---
 
-```python
-import asyncio
-from arsenkin_api import ArsenkinClient, SearchEngine
-
-async def main():
-    async with ArsenkinClient(api_key="your-api-key") as client:
-        result = await client.submit_and_wait(
-            queries=["python tutorial", "django rest framework"],
-            search_engine=SearchEngine.YANDEX_DESKTOP,
-            region="moscow"
-        )
-        
-        for query_result in result.queries:
-            print(f"\nQuery: {query_result.query}")
-            for item in query_result.results[:5]:
-                print(f"  {item.position}. {item.title}")
-                print(f"     {item.url}")
-
-asyncio.run(main())
-```
-
-## Usage Examples
-
-### New get_checktop() Method (Recommended)
-
-The `get_checktop()` method provides a simpler, more direct interface to the Arsenkin API:
+## Самый простой пример
 
 ```python
 from arsenkin_api import ArsenkinClient
 
-async def checktop_example():
-    async with ArsenkinClient(api_key="your-api-key") as client:
-        # Basic usage - analyze 10 queries on Yandex Moscow
-        result = await client.get_checktop(
-            queries=["seo tools", "keyword research", "backlink checker"],
-            search_engines=[{"type": 1, "region": 213}]  # Yandex Moscow
-        )
-        
-        print(f"Analyzed {len(result.queries)} queries")
-        
-        # Access detailed results
-        for query_result in result.queries:
-            print(f"\n{query_result.query}:")
-            for item in query_result.results[:3]:
-                print(f"  #{item.position}: {item.url}")
-```
+# 1. Создаем клиент
+client = ArsenkinClient(api_key="ВАШ_API_KEY")
 
-### Multiple Search Engines
-
-```python
-from arsenkin_api import ArsenkinClient
-
-async def multi_engine_example():
-    async with ArsenkinClient(api_key="your-api-key") as client:
-        # Analyze across multiple search engines and regions
-        result = await client.get_checktop(
-            queries=["python courses"],
-            search_engines=[
-                {"type": 1, "region": 213},  # Yandex Moscow
-                {"type": 1, "region": 2},    # Yandex St. Petersburg
-                {"type": 2, "region": 213}   # Google Moscow
-            ],
-            depth=20
-        )
-        
-        for query_result in result.queries:
-            print(f"Engine: {query_result.search_engine}, Region: {query_result.region}")
-            print(f"Total results: {len(query_result.results)}")
-```
-
-### With Snippets and Advanced Options
-
-```python
-from arsenkin_api import ArsenkinClient
-
-async def advanced_example():
-    async with ArsenkinClient(api_key="your-api-key") as client:
-        # Get results with snippets
-        result = await client.get_checktop(
-            queries=["best restaurants moscow"],
-            search_engines=[{"type": 1, "region": 213}],
-            depth=10,
-            is_snippet=True,      # Include snippets
-            noreask=False         # Allow re-asking if needed
-        )
-        
-        for query_result in result.queries:
-            for item in query_result.results:
-                print(f"{item.position}. {item.title}")
-                print(f"   {item.snippet[:100]}...")
-```
-
-### Async Task Submission (Non-blocking)
-
-```python
-from arsenkin_api import ArsenkinClient
-
-async def async_example():
-    async with ArsenkinClient(api_key="your-api-key") as client:
-        # Submit without waiting - get task_id immediately
-        task_id = await client.get_checktop(
-            queries=["long tail keywords"],
-            search_engines=[{"type": 1, "region": 213}],
-            wait=False  # Don't wait for completion
-        )
-        
-        print(f"Task submitted: {task_id}")
-        
-        # ... do other work ...
-        
-        # Check status later
-        status = await client.check_status(task_id)
-        print(f"Status: {status.status}")
-        
-        # Get results when ready
-        if status.status.value == "completed":
-            result = await client.get_result(task_id)
-```
-
-### Legacy submit_and_wait() Method
-
-For backward compatibility, the legacy methods still work:
-
-```python
-from arsenkin_api import ArsenkinClient, SearchEngine
-
-async def basic_example():
-    client = ArsenkinClient(api_key="your-api-key")
-    
-    try:
-        # Submit task
-        task_id = await client.submit_task(
-            queries=["seo tools"],
-            search_engine=SearchEngine.YANDEX_XML,
-            region="moscow",
-            depth=100
-        )
-        
-        # Wait for completion
-        result = await client.wait_for_result(task_id, timeout=300)
-        
-        # Process results
-        print(f"Found {len(result.queries[0].results)} results")
-        
-    finally:
-        await client.close()
-```
-
-### Using Context Manager (recommended)
-
-```python
-from arsenkin_api import ArsenkinClient, SearchEngine
-
-async def context_manager_example():
-    async with ArsenkinClient(api_key="your-api-key") as client:
-        result = await client.submit_and_wait(
-            queries=["buy laptop"],
-            search_engine=SearchEngine.GOOGLE_DESKTOP,
-            region="spb"
-        )
-        print(f"Task completed: {result.task_id}")
-```
-
-### Export to Pandas DataFrame
-
-```python
-from arsenkin_api import ArsenkinClient, SearchEngine, results_to_dataframe
-
-async def pandas_example():
-    async with ArsenkinClient(api_key="your-api-key") as client:
-        # Get result and convert to DataFrame
-        result = await client.submit_and_wait(
-            queries=["python courses"],
-            search_engine=SearchEngine.YANDEX_MOBILE,
-            region="moscow"
-        )
-        
-        df = results_to_dataframe(result)
-        
-        # Now you can use pandas operations
-        print(df.head())
-        print(f"Average position: {df['position'].mean()}")
-        
-        # Filter by position
-        top_10 = df[df['position'] <= 10]
-        
-        # Export to CSV
-        df.to_csv("results.csv", index=False)
-```
-
-### Export to CSV/Excel
-
-```python
-from arsenkin_api import ArsenkinClient, SearchEngine, export_to_csv, export_to_excel
-
-async def export_example():
-    async with ArsenkinClient(api_key="your-api-key") as client:
-        result = await client.submit_and_wait(
-            queries=["best restaurants"],
-            search_engine=SearchEngine.YOUTUBE,
-            depth=50
-        )
-        
-        # Export to CSV
-        export_to_csv(result, "youtube_results.csv")
-        
-        # Export to Excel (requires openpyxl)
-        export_to_excel(result, "youtube_results.xlsx", sheet_name="YouTube")
-```
-
-### Analyze Results
-
-```python
-from arsenkin_api import ArsenkinClient, SearchEngine, analyze_results
-
-async def analysis_example():
-    async with ArsenkinClient(api_key="your-api-key") as client:
-        result = await client.submit_and_wait(
-            queries=["seo tips", "link building"],
-            search_engine=SearchEngine.YANDEX_DESKTOP
-        )
-        
-        stats = analyze_results(result)
-        
-        print(f"Total results: {stats['total_results']}")
-        print(f"Unique domains: {stats['unique_domains']}")
-        print(f"Aggregators found: {stats['aggregator_count']}")
-        print(f"Repeat URLs: {stats['repeat_url_count']}")
-```
-
-### Batch Processing Multiple Queries
-
-```python
-from arsenkin_api import ArsenkinClient, SearchEngine, merge_results
-
-async def batch_example():
-    queries = [
-        "python tutorial",
-        "django tutorial",
-        "fastapi tutorial",
-        "flask tutorial"
-    ]
-    
-    async with ArsenkinClient(api_key="your-api-key") as client:
-        results = []
-        
-        for query in queries:
-            print(f"Processing: {query}")
-            result = await client.submit_and_wait(
-                queries=[query],
-                search_engine=SearchEngine.YANDEX_DESKTOP,
-                region="moscow",
-                timeout=300
-            )
-            results.append(result)
-        
-        # Merge all results
-        combined_df = merge_results(results)
-        combined_df.to_csv("batch_results.csv", index=False)
-        print(f"Exported {len(combined_df)} total results")
-```
-
-### Custom Polling Configuration
-
-```python
-from arsenkin_api import ArsenkinClient, SearchEngine
-
-async def custom_polling_example():
-    # Custom timeout and poll interval
-    client = ArsenkinClient(
-        api_key="your-api-key",
-        timeout=600,  # 10 minutes
-        poll_interval=10  # Check every 10 seconds
-    )
-    
-    try:
-        result = await client.submit_and_wait(
-            queries=["competitive analysis"],
-            search_engine=SearchEngine.GOOGLE_MOBILE
-        )
-    finally:
-        await client.close()
-```
-
-### Error Handling
-
-```python
-from arsenkin_api import (
-    ArsenkinClient,
-    SearchEngine,
-    ArsenkinAPIError,
-    ArsenkinAuthError,
-    ArsenkinTaskError,
-    ArsenkinTimeoutError
+# 2. Запускаем проверку ТОП
+result = client.get_checktop(
+    queries=["ремонт киа", "сервис киа"],
+    search_engines=[
+        {"type": 1, "region": 213}  # Яндекс, Москва
+    ],
+    depth=10,
+    is_snippet=True
 )
 
-async def error_handling_example():
-    async with ArsenkinClient(api_key="your-api-key") as client:
-        try:
-            result = await client.submit_and_wait(
-                queries=["test query"],
-                search_engine=SearchEngine.YANDEX_DESKTOP
-            )
-        except ArsenkinAuthError as e:
-            print(f"Authentication failed: {e}")
-        except ArsenkinTaskError as e:
-            print(f"Task failed: {e}")
-        except ArsenkinTimeoutError as e:
-            print(f"Task timed out: {e}")
-        except ArsenkinAPIError as e:
-            print(f"API error: {e}")
+# 3. Преобразуем в DataFrame
+df = client.get_results_dataframe(result)
+
+# 4. Смотрим результат
+print(df.head())
+print("Строк в таблице:", len(df))
 ```
 
-## Supported Search Engines
+---
+
+## Пример: сохранить в CSV
 
 ```python
-from arsenkin_api import SearchEngine
+from arsenkin_api import ArsenkinClient
 
-# All supported engines:
-SearchEngine.YANDEX_XML      # Yandex XML API
-SearchEngine.YANDEX_DESKTOP  # Yandex Desktop SERP
-SearchEngine.YANDEX_MOBILE   # Yandex Mobile SERP
-SearchEngine.GOOGLE_DESKTOP  # Google Desktop SERP
-SearchEngine.GOOGLE_MOBILE   # Google Mobile SERP
-SearchEngine.YOUTUBE         # YouTube Search
-```
+client = ArsenkinClient(api_key="ВАШ_API_KEY")
 
-## API Reference
-
-### ArsenkinClient
-
-#### Constructor
-
-```python
-ArsenkinClient(
-    api_key: str,           # Your Arsenkin.ru API key
-    timeout: int = 300,     # Default timeout in seconds
-    poll_interval: int = 5  # Status check interval in seconds
+result = client.get_checktop(
+    queries=["купить ноутбук"],
+    search_engines=[{"type": 11, "region": 1011969}],  # Google, Москва
+    depth=10,
+    is_snippet=True
 )
+
+df = client.get_results_dataframe(result)
+df.to_csv("results.csv", index=False, encoding="utf-8-sig")
+
+print("Файл сохранен: results.csv")
 ```
 
-#### Primary Method (Recommended)
+---
 
-- `get_checktop(queries, search_engines, depth=10, is_snippet=False, noreask=False, wait=True, timeout=None, **kwargs)` → `TaskResult | str`
-  - Execute the check-top tool for SERP analysis
-  - **queries**: List of search queries to analyze
-  - **search_engines**: List of engine configs `[{"type": 1, "region": 213}, ...]`
-    - `type`: Search engine type (1=Yandex, 2=Google, etc.)
-    - `region`: Numeric region code (213=Moscow, 2=St. Petersburg, etc.)
-  - **depth**: Number of positions to analyze (default: 10)
-  - **is_snippet**: Include snippets in results (default: False)
-  - **noreask**: Disable re-asking (default: False)
-  - **wait**: Wait for completion (default: True). If False, returns task_id
-  - **timeout**: Maximum wait time in seconds (only if wait=True)
-  - Returns `TaskResult` if wait=True, or `str` (task_id) if wait=False
-
-#### Legacy Methods (Backward Compatible)
-
-- `submit_task(queries, search_engine, region=None, depth=100, **kwargs)` → `str`
-  - Submit a new task, returns task_id
-  
-- `check_status(task_id)` → `TaskStatusResponse`
-  - Check task status
-  
-- `get_result(task_id)` → `TaskResult`
-  - Get complete task results
-  
-- `wait_for_result(task_id, timeout=None, poll_interval=None)` → `TaskResult`
-  - Wait for task completion
-  
-- `submit_and_wait(queries, search_engine, region=None, timeout=None, **kwargs)` → `TaskResult`
-  - Submit and wait (convenience method)
-  
-- `get_results_dataframe(task_id)` → `pd.DataFrame`
-  - Get results as DataFrame
-  
-- `submit_and_get_dataframe(queries, search_engine, region=None, timeout=None, **kwargs)` → `pd.DataFrame`
-  - Submit, wait, and return DataFrame
-
-### Data Models
-
-#### SearchResult
-- `position`: int - Position in SERP
-- `url`: str - Result URL
-- `title`: str - Result title
-- `snippet`: str - Result snippet/description
-- `domain`: str - Extracted domain
-- `is_aggregator`: bool - Is aggregator result
-- `is_repeat_url`: bool - Is duplicate URL
-- `is_repeat_host`: bool - Is duplicate host
-
-#### QueryResult
-- `query`: str - Search query
-- `search_engine`: str - Search engine used
-- `region`: str - Search region
-- `results`: List[SearchResult] - Search results
-- `total_results`: int - Total results count
-
-#### TaskResult
-- `task_id`: str - Task identifier
-- `status`: TaskStatus - Task status
-- `queries`: List[QueryResult] - Query results
-- `created_at`: str - Creation timestamp
-- `completed_at`: str - Completion timestamp
-
-## DataFrame Export
-
-The `results_to_dataframe()` function returns a DataFrame with these columns:
-
-| Column | Type | Description |
-|--------|------|-------------|
-| query | str | Search query |
-| search_engine | str | Search engine used |
-| region | str | Search region |
-| position | int | Position in SERP |
-| url | str | Result URL |
-| title | str | Result title |
-| snippet | str | Result snippet |
-
-The `results_to_clean_dataframe()` function adds additional columns:
-
-| Column | Type | Description |
-|--------|------|-------------|
-| domain | str | Extracted domain |
-| is_aggregator | bool | Is aggregator result |
-| is_repeat_url | bool | Is duplicate URL |
-| is_repeat_host | bool | Is duplicate host |
-
-## Logging
-
-The library uses Python's standard logging module. To enable debug logging:
+## Пример: фильтрация в pandas
 
 ```python
-import logging
+from arsenkin_api import ArsenkinClient
 
-logging.basicConfig(level=logging.DEBUG)
-logging.getLogger("arsenkin_api").setLevel(logging.DEBUG)
+client = ArsenkinClient(api_key="ВАШ_API_KEY")
+
+result = client.get_checktop(
+    queries=["python курсы", "обучение python"],
+    search_engines=[{"type": 1, "region": 213}],
+    is_snippet=True
+)
+
+df = client.get_results_dataframe(result)
+
+# Только ТОП-5
+top5 = df[df["position"] <= 5]
+
+# Только строки с непустым title
+with_title = df[df["title"].notna() & (df["title"] != "")]
+
+print("ТОП-5 строк:", len(top5))
+print("С title:", len(with_title))
 ```
 
-## Development
+---
 
-### Running Tests
+## Типы поисковых систем (`type`)
 
-```bash
-pytest tests/ -v
-```
+- `1` — Яндекс XML
+- `2` — Яндекс Desktop
+- `3` — Яндекс Mobile
+- `11` — Google Desktop
+- `12` — Google Mobile
+- `20` — YouTube Desktop
+- `21` — YouTube Mobile
 
-### Code Formatting
+`region` — ID региона (пример: Яндекс Москва = `213`, Google Москва = `1011969`).
 
-```bash
-black arsenkin_api/
-ruff check arsenkin_api/
-```
+---
 
-### Type Checking
+## Что возвращает DataFrame
 
-```bash
-mypy arsenkin_api/
-```
+Основные колонки:
 
-## License
+- `query` — поисковый запрос
+- `search_engine` — поисковая система
+- `region` — регион
+- `position` — позиция в выдаче
+- `url` — ссылка
+- `title` — заголовок
+- `snippet` — сниппет
 
-MIT License - see LICENSE file for details.
+---
 
-## Contributing
+## Поддержка
 
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## Support
-
-For issues and questions:
-- GitHub Issues: https://github.com/seoclaw/arsenkin-api/issues
-- Documentation: https://arsenkin.ru/api/docs
+- Репозиторий: https://github.com/GeorgeShilov/arsenkin-api
+- Issues: https://github.com/GeorgeShilov/arsenkin-api/issues
